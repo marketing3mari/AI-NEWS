@@ -1,5 +1,7 @@
 import feedparser
 import xml.etree.ElementTree as ET
+from datetime import datetime
+from email.utils import parsedate_to_datetime
 
 # Lista com os links dos feeds RSS que você quer combinar
 feeds = [
@@ -28,13 +30,31 @@ def combinar_feeds(feed_urls):
         print(f"Processando o feed: {url}")
         feed = feedparser.parse(url)
         for entry in feed.entries:
+            pub_date_raw = (
+                getattr(entry, "published", None)
+                or getattr(entry, "updated", None)
+            )
+            if pub_date_raw:
+                try:
+                    pub_date_dt = parsedate_to_datetime(pub_date_raw)
+                except Exception:
+                    pub_date_dt = datetime.min
+            else:
+                pub_date_dt = datetime.min
+                pub_date_raw = "Sem data"
+
             item = {
-                "title": entry.title,
-                "link": entry.link,
-                "description": getattr(entry, "description", ""),
-                "pubDate": getattr(entry, "published", "Sem data")
+                "title": getattr(entry, "title", "Sem t\u00edtulo"),
+                "link": getattr(entry, "link", ""),
+                "description": getattr(entry, "description", getattr(entry, "summary", "")),
+                "pubDate": pub_date_raw,
+                "_sort_date": pub_date_dt,
             }
             itens_combinados.append(item)
+
+    itens_combinados.sort(key=lambda x: x["_sort_date"], reverse=True)
+    for item in itens_combinados:
+        item.pop("_sort_date", None)
     return itens_combinados
 
 # Função para criar um novo feed RSS
